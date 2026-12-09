@@ -1,20 +1,41 @@
+/* global URLPattern */
 'use strict';
+
+let port;
+try {
+  port = document.getElementById('mea0dUui');
+  port.remove();
+}
+catch (e) {
+  port = document.createElement('span');
+  port.id = 'mea0dUui';
+  document.documentElement.append(port);
+}
+port.addEventListener('request', ({detail: {close, url}}) => {
+  chrome.runtime.sendMessage({
+    cmd: 'open-in',
+    url,
+    close
+  });
+});
+
 
 const post = chrome.runtime.sendMessage;
 
 const config = {
-  button: 0,
-  metaKey: false,
-  altKey: true,
-  ctrlKey: false,
-  shiftKey: true,
-  enabled: false,
-  urls: [],
-  hosts: [],
-  keywords: [],
-  topRedict: false,
-  reverse: false,
-  duplicate: false
+  'button': 0,
+  'metaKey': false,
+  'altKey': true,
+  'ctrlKey': false,
+  'shiftKey': true,
+  'enabled': false,
+  'urls': [],
+  'hosts': [],
+  'keywords': [],
+  'topRedict': false,
+  'reverse': false,
+  'duplicate': false,
+  'custom-script': ''
 };
 
 const isValid = (a, callback, isTop = false) => {
@@ -29,15 +50,29 @@ const isValid = (a, callback, isTop = false) => {
   // URL matching
   if (config.urls.length) {
     const href = a.href;
+
     try {
       for (const h of config.urls) {
-        const m = new window.URLPattern(h);
+        let m;
+        try {
+          m = new URLPattern(h);
+        }
+        catch (e) {
+          try {
+            m = new URLPattern({hostname: h});
+          }
+          catch (e) {
+            m = new URLPattern({pathname: h});
+          }
+        }
+
         if (m.test(href)) {
           return config.reverse ? '' : callback(a.href);
         }
       }
     }
     catch (e) {
+      console.warn('Cannot use URLPattern', e);
       if (href && config.urls.some(h => href.startsWith(h))) {
         return config.reverse ? '' : callback(a.href);
       }
@@ -61,6 +96,11 @@ const isValid = (a, callback, isTop = false) => {
 };
 chrome.storage.local.get(config, prefs => {
   Object.assign(config, prefs);
+  port.dispatchEvent(new CustomEvent('changed', {
+    detail: {
+      script: prefs['custom-script']
+    }
+  }));
   // managed
   chrome.storage.managed.get({
     hosts: [],
@@ -92,6 +132,14 @@ chrome.storage.local.get(config, prefs => {
 
 chrome.storage.onChanged.addListener(e => {
   Object.keys(e).forEach(n => config[n] = e[n].newValue);
+
+  if (e['custom-script']) {
+    port.dispatchEvent(new CustomEvent('changed', {
+      detail: {
+        script: config['custom-script']
+      }
+    }));
+  }
 });
 
 document.addEventListener('click', e => {
@@ -136,3 +184,12 @@ document.addEventListener('click', e => {
     }
   }
 }, true);
+
+// notify
+if (window.top === window) {
+  chrome.runtime.onMessage.addListener(request => {
+    if (request.method === 'notify') {
+      alert(request.message);
+    }
+  });
+}

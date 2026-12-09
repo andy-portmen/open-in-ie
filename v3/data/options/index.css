@@ -122,3 +122,9 @@ table.tbl {
 #path {
   margin: 5px 0 10px 0;
 }
+
+span.disabled {
+  text-decoration: line-through;
+  opacity: 0.7;
+  pointer-events: none;
+}

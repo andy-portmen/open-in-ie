@@ -35,22 +35,23 @@ $('l4').textContent = app.runtime.mac.args[1];
 function restore() {
   // Use default value color = 'red' and likesColor = true.
   chrome.storage.local.get({
-    path: '',
-    enabled: false,
-    altKey: true,
-    shiftKey: true,
-    ctrlKey: false,
-    metaKey: false,
-    button: 0,
-    faqs: true,
-    closeme: false,
-    multiple: app.multiple,
-    hosts: [],
-    urls: [],
-    keywords: [],
-    reverse: false,
-    topRedict: false,
-    duplicate: false
+    'path': '',
+    'enabled': false,
+    'altKey': true,
+    'shiftKey': true,
+    'ctrlKey': false,
+    'metaKey': false,
+    'button': 0,
+    'faqs': true,
+    'closeme': false,
+    'multiple': app.multiple,
+    'hosts': [],
+    'urls': [],
+    'keywords': [],
+    'reverse': false,
+    'topRedict': false,
+    'duplicate': false,
+    'custom-script': ''
   }, prefs => {
     $('path').value = prefs.path;
     $('enabled').checked = prefs.enabled;
@@ -68,6 +69,7 @@ function restore() {
     $('reverse').checked = prefs.reverse;
     $('topRedict').checked = prefs.topRedict;
     $('duplicate').checked = prefs.duplicate;
+    $('custom-script').value = prefs['custom-script'];
   });
 }
 
@@ -76,29 +78,28 @@ function save() {
     .replace('https://', '')
     .split('/')[0].trim())
     .filter((h, i, l) => h && l.indexOf(h) === i);
-  const urls = $('urls').value.split(/\s*,\s*/).filter(s => {
-    return s.startsWith('http') || s.startsWith('file');
-  }).filter((h, i, l) => h && l.indexOf(h) === i);
+  const urls = $('urls').value.split(/\s*,\s*/).filter((h, i, l) => h && l.indexOf(h) === i);
 
   const keywords = $('keywords').value.split(/\s*,\s*/).filter(w => w);
 
   chrome.storage.local.set({
-    path: $('path').value,
-    enabled: $('enabled').checked,
-    altKey: $('altKey').checked,
-    shiftKey: $('shiftKey').checked,
-    ctrlKey: $('ctrlKey').checked,
-    metaKey: $('metaKey').checked,
-    button: $('button').selectedIndex,
-    faqs: $('faqs').checked,
-    closeme: $('closeme').checked,
-    multiple: $('multiple').checked,
     hosts,
     urls,
     keywords,
-    reverse: $('reverse').checked,
-    topRedict: $('topRedict').checked,
-    duplicate: $('duplicate').checked
+    'path': $('path').value,
+    'enabled': $('enabled').checked,
+    'altKey': $('altKey').checked,
+    'shiftKey': $('shiftKey').checked,
+    'ctrlKey': $('ctrlKey').checked,
+    'metaKey': $('metaKey').checked,
+    'button': $('button').selectedIndex,
+    'faqs': $('faqs').checked,
+    'closeme': $('closeme').checked,
+    'multiple': $('multiple').checked,
+    'reverse': $('reverse').checked,
+    'topRedict': $('topRedict').checked,
+    'duplicate': $('duplicate').checked,
+    'custom-script': $('custom-script').value
   }, () => {
     restore();
     const status = $('status');
@@ -141,4 +142,9 @@ for (const a of [...document.querySelectorAll('[data-href]')]) {
   if (a.hasAttribute('href') === false) {
     a.href = chrome.runtime.getManifest().homepage_url + '#' + a.dataset.href;
   }
+}
+
+//
+if (typeof URLPattern === 'undefined') {
+  document.getElementById('usp').classList.add('disabled');
 }

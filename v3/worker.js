@@ -1,5 +1,9 @@
 'use strict';
 
+if (typeof importScripts !== 'undefined') {
+  importScripts('security.js');
+}
+
 const app = {
   id: 'com.add0n.node',
   multiple: false
@@ -23,17 +27,22 @@ function notify(title) {
     currentWindow: true,
     active: true
   }, tbs => {
+    const tabId = tbs[0].id;
     chrome.action.setBadgeText({
-      tabId: tbs[0].id,
+      tabId,
       text: 'E'
     });
     chrome.action.setBadgeBackgroundColor({
-      tabId: tbs[0].id,
+      tabId,
       color: 'red'
     });
     chrome.action.setTitle({
-      tabId: tbs[0].id,
+      tabId,
       title
+    });
+    chrome.tabs.sendMessage(tabId, {
+      method: 'notify',
+      message: title
     });
   });
 }
@@ -117,7 +126,14 @@ const find = callback => chrome.runtime.sendNativeMessage(app.id, {
   }
 });
 
-const open = (urls, closeIDs = []) => (new Promise(resolve => chrome.storage.local.get({
+const open = (urls, closeIDs = [], {allowFile = false, retried = false} = {}) => {
+  urls = urls.map(url => sanitizeURL(url, {allowFile})).filter(url => url);
+  if (urls.length === 0) {
+    notify('No valid URL to transfer. Only http:, https:, ftp:' +
+      (allowFile ? ', file:' : '') + ' URLs are supported');
+    return;
+  }
+  return (new Promise(resolve => chrome.storage.local.get({
   path: null,
   closeme: false
 }, resolve)).then(({path, closeme}) => {
@@ -141,34 +157,41 @@ const open = (urls, closeIDs = []) => (new Promise(resolve => chrome.storage.loc
     if (path) {
       exec(path, [...(app.runtime.windows.args2 || []), ...urls], r => response(r, close));
     }
-    else {
+    else if (urls.every(cmdSafe)) {
       const args = [...app.runtime.windows.args];
       args[1] = args[1].replace('start', navigator.userAgent.indexOf('Firefox') !== -1 ? 'start /WAIT' : 'start');
       args[2] = args[2].replace('%url;', urls.join(' '));
 
       exec(app.runtime.windows.name, args, res => {
-        if (res && res.code !== 0) { // use old method
-          find(() => open(urls, closeIDs));
+        if (res && res.code !== 0 && !retried) { // use old method
+          find(() => open(urls, closeIDs, {allowFile, retried: true}));
         }
         else {
           response(res, close);
         }
       }, {windowsVerbatimArguments: true});
     }
+    else {
+      // %VAR% expansion in cmd.exe happens before quotes are processed;
+      // these URLs must not pass through a cmd.exe command line. Locate
+      // the browser executable and spawn it directly instead.
+      find(() => open(urls, closeIDs, {allowFile, retried: true}));
+    }
   }
 }));
+};
 
-function postpone(tabs) {
+function postpone(tabs, opts = {}) {
   chrome.storage.local.get({
     multiple: app.multiple
   }, ({multiple}) => {
     if (multiple) {
-      return open(tabs.map(t => t.url), tabs.map(t => t.id));
+      return open(tabs.map(t => t.url), tabs.map(t => t.id), opts);
     }
     const tab = tabs.shift();
     if (tab) {
-      open([tab.url], [tab.id]);
-      setTimeout(postpone, 1000, tabs);
+      open([tab.url], [tab.id], opts);
+      setTimeout(postpone, 1000, tabs, opts);
     }
   });
 }
@@ -178,28 +201,34 @@ chrome.action.onClicked.addListener(() => {
     active: true,
     currentWindow: true
   };
-  chrome.tabs.query(options, tabs => open(tabs.map(({url}) => url), tabs.map(({id}) => id)));
+  chrome.tabs.query(options, tabs => open(tabs.map(({url}) => url), tabs.map(({id}) => id), {allowFile: true}));
 });
 // context menu
 {
   const run = () => {
-    const menu = chrome.contextMenus;
-    menu.create({
+    chrome.contextMenus.create({
       title: 'Open all Tabs in Internet Explorer',
       id: 'open-all',
       contexts: ['action']
-    });
-    menu.create({
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
       title: 'Open all Tabs in Internet Explorer (Current window)',
       id: 'open-call',
       contexts: ['action']
-    });
-    menu.create({
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
       title: 'Open Link in Internet Explorer',
       id: 'open-current',
       contexts: ['link'],
       documentUrlPatterns: ['*://*/*']
-    });
+    }, () => chrome.runtime.lastError);
+    if (navigator.userAgent.includes('Firefox')) {
+      chrome.contextMenus.create({
+        title: 'Options',
+        id: 'options',
+        contexts: ['action']
+      }, () => chrome.runtime.lastError);
+    }
   };
   chrome.runtime.onInstalled.addListener(run);
   chrome.runtime.onStartup.addListener(run);
@@ -208,23 +237,29 @@ chrome.action.onClicked.addListener(() => {
 chrome.contextMenus.onClicked.addListener(info => {
   const {menuItemId, linkUrl, pageUrl} = info;
   if (menuItemId === 'open-current') {
-    open([linkUrl || pageUrl], []);
+    open([linkUrl || pageUrl], [], {allowFile: true});
   }
   else if (menuItemId === 'open-all') {
     chrome.tabs.query({
       url: ['*://*/*']
-    }, postpone);
+    }, tabs => postpone(tabs, {allowFile: true}));
   }
   else if (menuItemId === 'open-call') {
     chrome.tabs.query({
       url: ['*://*/*'],
       currentWindow: true
-    }, postpone);
+    }, tabs => postpone(tabs, {allowFile: true}));
+  }
+  else if (menuItemId === 'options') {
+    chrome.runtime.openOptionsPage();
   }
 });
-chrome.runtime.onMessage.addListener(({cmd, url}, {tab}) => {
-  if (cmd === 'open-in') {
-    open([url], [tab.id]);
+chrome.runtime.onMessage.addListener((request, sender) => {
+  if ((request || {}).cmd === 'open-in' && sender.tab && typeof request.url === 'string') {
+    open([request.url], [sender.tab.id]);
+    if (request.close === true) {
+      chrome.tabs.remove(sender.tab.id);
+    }
   }
 });
 

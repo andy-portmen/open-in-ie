@@ -1,7 +1,7 @@
 'use strict';
 
-const args = new URLSearchParams(location.search);
-const id = args.get('id') || 'com.add0n.node';
+// the native host id is fixed; query parameters must not be able to alter it
+const id = 'com.add0n.node';
 const repo = {
   api: 'https://api.github.com/repos/andy-portmen/native-client/releases/latest',
   manual: 'https://github.com/andy-portmen/native-client/releases'

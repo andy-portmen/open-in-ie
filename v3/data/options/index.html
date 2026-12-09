@@ -46,16 +46,22 @@
       </td>
     </tr>
     <tr>
-      <td colspan="2" class="lft">Comma-separated list of URLs <a data-href="faq7" target="_blank">to open with IE</a> when the link is opened with left-click. This list supports the "URL Pattern" API. Read <a target="_blank" data-href="faq26">FAQ 26</a> for more info.<sup>1</sup></td>
+      <td colspan="2" class="lft">Comma-separated list of URLs <a data-href="faq7" target="_blank">to open with IE</a> when the link is opened with left-click. <span id="usp">This list supports the "URL Pattern" API</span>. Read <a target="_blank" data-href="faq26">FAQ 26</a> for more info.<sup>1</sup></td>
     </tr>
     <tr>
-      <td colspan="2"><textarea id="urls" rows="3" placeholder="e.g.: https://www.google.com/, https://bing.com/"></textarea></td>
+      <td colspan="2"><textarea id="urls" rows="3" placeholder="e.g.: https://www.google.com/, *://bing.com/*"></textarea></td>
     </tr>
     <tr>
       <td colspan="2" class="lft">Comma-separated list of keywords <a data-href="faq7" target="_blank">to open with IE</a> when the link is opened with left-click<sup>1</sup></td>
     </tr>
     <tr>
       <td colspan="2"><textarea id="keywords" rows="3" placeholder="e.g.: explore"></textarea></td>
+    </tr>
+    <tr>
+      <td colspan="2" class="lft"><a data-href="faq28" target="_blank">Custom script</a> to handle click event</td>
+    </tr>
+    <tr>
+      <td colspan="2"><textarea id="custom-script" rows="5" placeholder="Read FAQs page for more info"></textarea></td>
     </tr>
   </table>
   <div class="grid" style="margin-top: 10px;">
@@ -69,7 +75,6 @@
     <span></span>
     <label for="duplicate">Open captured links for left-click in both browsers (IE, and the source browser)</label>
     <input type="checkbox" id="duplicate">
-
   </div>
   <h2>Others</h2>
   <div class="grid">
